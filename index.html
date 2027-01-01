@@ -20734,12 +20734,17 @@
         function renderBossHpSessionSelect() {
             const el = document.getElementById('bosshp-session');
             if (!el) return;
-            const ss = (serverSessionsSummary || []).slice(0, 30);
-            const next = bossHpNextRaid();   // 這場打完、下一場還沒開打：最上面多一個「下一場」（照 seed），原本的場次都保留
-            if (ss.length < 2 && !next) { el.innerHTML = ''; return; }
+            const raw = serverSessionsSummary || [];
+            const ss = raw.filter(relaxRaidSessionVisible).slice(0, 30);
+            const next = bossHpNextRaid();   // 這場打完、下一場還沒開打：最上面多一個「下一場」（照 seed）
+            const latestVisible = !raw.length || relaxRaidSessionVisible(raw[0]);
+            if (bossHpSession && !ss.some(x => x.startedAt === bossHpSession)) bossHpSession = null;
+            if (!bossHpSession && !next && !latestVisible && ss.length) bossHpSession = ss[0].startedAt;
+            if (!next && !latestVisible && !ss.length) { el.innerHTML = ''; return false; }
+            if (ss.length < 2 && !next && latestVisible) { el.innerHTML = ''; return true; }
             el.innerHTML = `<select onchange="setBossHpSession(this.value)" style="width:100%; font:inherit; font-size:13px; font-weight:700; padding:7px 8px; border:1px solid #ddd0bb; border-radius:8px; background:#fbf6ee; color:#4a3728;">${next ? `<option value="" ${!bossHpSession ? 'selected' : ''}>${formatRaidLevel(next.lv)}（下一場，照 seed）</option>` : ''}${ss.map((x, i) => {
-                const v = i === 0 && !next ? '' : x.startedAt;
-                return `<option value="${escapeHtml(v)}" ${(bossHpSession || '') === v ? 'selected' : ''}>${escapeHtml(formatSessionLabelShort(x))}${i === 0 && !next ? '（最新一場）' : ''}</option>`;
+                const v = x === raw[0] && !next ? '' : x.startedAt;
+                return `<option value="${escapeHtml(v)}" ${(bossHpSession || '') === v ? 'selected' : ''}>${escapeHtml(formatSessionLabelShort(x))}${x === raw[0] && !next ? '（最新一場）' : ''}</option>`;
             }).join('')}</select>`;
         }
         // 已完成的場次：整場總傷害＝這場實際要打的量，依輪次比較每一輪的傷害跟「平均分到幾輪」的目標
@@ -20879,7 +20884,7 @@
         function renderBossHpPanel() {
             const box = document.getElementById('bosshp-body');
             if (!box) return;
-            renderBossHpSessionSelect();
+            if (renderBossHpSessionSelect() === false) { box.innerHTML = '<div style="font-size:12px; color:#8a7a6a;">沒有可顯示的場次。</div>'; return; }
             if (bossHpSession) return renderBossHpPast(box);
             const next = bossHpNextRaid();
             if (next) return renderBossHpNext(box, next);
