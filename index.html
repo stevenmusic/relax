@@ -7556,9 +7556,16 @@
             return durationSessions.has(s.startedAt) ? 'afflictionDuration' : sessionBuffOverride(s.startedAt);
         }
 
-        function buildRaidSessions() {
-            if (raidLogDemoActive) return computeSessionsFromAttacks(raidLogDemoData.slice());
-            return serverSessionsSummary.map(s => ({
+        // Relax：M-1 不出現在場次選單；原始突襲紀錄與統計資料不刪除。
+        function relaxRaidSessionVisible(s) {
+            return !/^0*1$/.test(String(s?.levelTier??'').trim().replace(/^M-/i,''));
+        }
+        function buildRaidSessions(includeHidden=false) {
+            if (raidLogDemoActive) {
+                const sessions=computeSessionsFromAttacks(raidLogDemoData.slice());
+                return includeHidden?sessions:sessions.filter(relaxRaidSessionVisible);
+            }
+            return (includeHidden?serverSessionsSummary:serverSessionsSummary.filter(relaxRaidSessionVisible)).map(s => ({
                 startedAt: s.startedAt,
                 levelTier: s.levelTier,
                 buffType: sessionBuffFor(s),
@@ -20160,7 +20167,7 @@
                 const members = new Set((serverAllPlayersCache || []).map(p => typeof p === 'string' ? p : p && p.name).filter(Boolean));
                 const active = new Set();
                 try {
-                    const sessions = buildRaidSessions();
+                    const sessions = buildRaidSessions(true);
                     const cur = sessions[0];
                     const prev = sessions.slice(1).find(x => (x.attackCount || (x.attacks || []).length) > 0);
                     (cur && cur.attacks || []).forEach(a => active.add(a.player));
